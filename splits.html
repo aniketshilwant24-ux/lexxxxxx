@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏋️ Workout Split Planner</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        /* Theme Colors */
+        :root {
+            --primary-blue: #2563eb; /* Active/Accent Blue */
+            --light-bg: #f5f7fa;     /* Light Gray Background */
+            --dark-text: #1f2937;    /* Dark Gray Text */
+            --container-bg: #ffffff; /* White Container */
+            --border-color: #e5e7eb; /* Light Border */
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Light Gray Body Background */
+            background-color: var(--light-bg); 
+            color: var(--dark-text); /* Dark text */
+            padding: 20px;
+        }
+        .container-main {
+            max-width: 1000px;
+        }
+        .header {
+            /* Light Border for Separation */
+            border-bottom: 2px solid var(--border-color); 
+        }
+        /* Custom button styling for better interaction */
+        .split-button {
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            border: 1px solid var(--border-color);
+        }
+        .split-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+            background-color: #e5e5e5; /* Light gray hover */
+        }
+        .split-button.active {
+            /* Active Background: Blue (#2563eb) */
+            background-color: var(--primary-blue) !important; 
+            color: white !important; /* White text on blue */
+            border-color: var(--primary-blue) !important;
+            /* Blue shadow */
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.4); 
+        }
+        .schedule-list li {
+            /* Accent Bar: Brighter Contrast Blue (#3b82f6) */
+            border-left: 3px solid #3b82f6; 
+            padding-left: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app-root" class="container-main mx-auto p-4 md:p-8 rounded-xl shadow-2xl bg-white">
+        
+        <header class="header text-center pb-6 mb-8">
+            <h1 class="text-4xl font-extrabold text-[#2563eb] mb-2">Workout Split Master</h1>
+            <p class="text-lg text-gray-600">Select a popular gym split to view the recommended weekly schedule.</p>
+        </header>
+
+        <div id="workout-planner-root"></div>
+        
+    </div>
+    
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        // ----------------------------------------------------
+        // Workout Data (This is standard JavaScript Object data)
+        // ----------------------------------------------------
+        const WORKOUT_SPLITS = {
+            "ppl": {
+                "name": "Push, Pull, Legs (PPL) - High Frequency",
+                "description": "A 6-day split for high frequency, targeting muscle groups twice per week. Excellent for size and strength development.",
+                "schedule": [
+                    "Day 1: Push (Bench Press, Overhead Press, Lateral Raises, Triceps Extension)",
+                    "Day 2: Pull (Barbell Rows, Lat Pulldowns, Face Pulls, Bicep Curls)",
+                    "Day 3: Legs (Squats, Leg Press, Hamstring Curls, Calf Raises)",
+                    "Day 4: Active Recovery / Rest (Light cardio, stretching)",
+                    "Day 5: Push (Incline Dumbbell Press, Cable Flyes, Triceps Pushdowns)",
+                    "Day 6: Pull (Rack Pulls/Deadlift variation, Machine Rows, Hammer Curls)",
+                    "Day 7: Legs (Lunges, Leg Extensions, Glute Bridges)"
+                ]
+            },
+            "bro_split": {
+                "name": "Bro Split (5-Day) - High Volume",
+                "description": "Focuses on isolating one major muscle group per session for high-intensity, high-volume training.",
+                "schedule": [
+                    "Day 1: Chest (Bench Press, Incline DB Press, Pec Deck Fly, Cable Crossovers)",
+                    "Day 2: Back (Deadlifts, Bent Over Rows, Wide Grip Pulldowns, Pullovers)",
+                    "Day 3: Shoulders (Overhead Press, Lateral Raises, Rear Delt Flyes, Shrugs)",
+                    "Day 4: Arms (Barbell Curl, Hammer Curl, Skullcrushers, Triceps Pushdowns)",
+                    "Day 5: Legs (Squats, Leg Press, Hack Squat, Leg Curls, Calf Raises)",
+                    "Day 6: Active Recovery (Low-intensity walk, foam rolling)",
+                    "Day 7: Complete Rest"
+                ]
+            },
+            "upper_lower": {
+                "name": "Upper / Lower (4-Day) - Balanced",
+                "description": "Simple, balanced, and allows for great recovery. Ideal for intermediates looking for balanced training.",
+                "schedule": [
+                    "Day 1: Upper Strength (Bench Press, Pull-ups, Overhead Press, Barbell Row)",
+                    "Day 2: Lower Strength (Squat, Conventional Deadlift, Leg Press)",
+                    "Day 3: Rest",
+                    "Day 4: Active Recovery (Cycling, Swimming)",
+                    "Day 5: Upper Hypertrophy (Incline DB, Cable Row, Lateral Raise, Bicep/Tricep Isolation)",
+                    "Day 6: Lower Hypertrophy (Lunges, Leg Extension, Hamstring Curl, Calf Raises)",
+                    "Day 7: Rest"
+                ]
+            },
+            "full_body": {
+                "name": "Full Body (3-Day) - Maintenance/Beginner",
+                "description": "Targets all major muscle groups in every session, ideal for maximizing frequency or maintenance.",
+                "schedule": [
+                    "Day 1: Full Body A (Squat, Bench Press, Barbell Row)",
+                    "Day 2: Rest",
+                    "Day 3: Full Body B (Deadlift, Overhead Press, Pull-ups/Lat Pulldowns)",
+                    "Day 4: Active Recovery (Walking/Yoga)",
+                    "Day 5: Full Body C (Leg Press, Dumbbell Bench Press, Cable Row)",
+                    "Day 6 & 7: Rest / Light Activity"
+                ]
+            },
+            "arnold_split": {
+                "name": "Arnold Split - Advanced Aesthetics",
+                "description": "A high-frequency split popularized by Arnold Schwarzenegger, often involves super-setting and high volume.",
+                "schedule": [
+                    "Day 1: Chest & Back (Bench Press + Bent Over Row superset, Incline Fly + Pullover superset)",
+                    "Day 2: Shoulders & Arms (OHP, Lateral Raises, Barbell Curl + Skullcrushers superset)",
+                    "Day 3: Legs (Squat, Leg Extension, Hamstring Curl)",
+                    "Day 4: Rest / Active Recovery",
+                    "Day 5: Chest & Back (Volume focus: Machine Press, Wide Grip Pulldown)",
+                    "Day 6: Shoulders & Arms (High frequency: Face Pulls, Hammer Curls, Pushdowns)",
+                    "Day 7: Legs / Rest"
+                ]
+            }
+        };
+
+        // ----------------------------------------------------
+        // REACT COMPONENT (The dynamic part of the page)
+        // ----------------------------------------------------
+
+        // 1. This function is our main React Component.
+        // It returns JSX (HTML-like code) that React renders.
+        function WorkoutSplitPlanner() {
+            
+            // 2. STATE (The heart of React's interactivity):
+            // This hook tells React to track the currently selected split key (e.g., "ppl").
+            // When 'setSelectedSplitKey' is called, React automatically updates the component.
+            // [Current Value, Update Function] = React.useState(Initial Value)
+            const [selectedSplitKey, setSelectedSplitKey] = React.useState("ppl");
+
+            // 3. DERIVED VALUE: We use the state to look up the full data object.
+            const currentSplit = WORKOUT_SPLITS[selectedSplitKey];
+
+            return (
+                <div className="flex flex-col md:flex-row gap-6">
+                    
+                    {/* Left Column: Selection Buttons */}
+                    {/* Changed bg-color and shadow */}
+                    <div className="md:w-1/3 flex flex-col gap-3 p-4 bg-white rounded-xl shadow-lg border border-gray-200">
+                        {/* Changed text color */}
+                        <h3 className="text-xl font-semibold text-[#2563eb] mb-2 border-b border-gray-300 pb-2">
+                            Available Splits
+                        </h3>
+                        
+                        {/* 4. LIST RENDERING (Looping through data to create HTML): */}
+                        {Object.keys(WORKOUT_SPLITS).map((key) => (
+                            <button
+                                key={key} // React needs a unique 'key' for efficiency
+                                className={`split-button py-3 px-4 rounded-lg font-medium text-left 
+                                    ${selectedSplitKey === key 
+                                        ? 'active' 
+                                        : 'bg-white text-gray-800 hover:bg-gray-100' /* Changed inactive button styling */
+                                    }`
+                                }
+                                // 5. EVENT HANDLING: What happens when you click.
+                                onClick={() => setSelectedSplitKey(key)} 
+                            >
+                                {WORKOUT_SPLITS[key].name}
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* Right Column: Display Details - This content changes based on the state */}
+                    {/* Changed bg-color and shadow */}
+                    <div className="md:w-2/3 bg-white p-6 rounded-xl shadow-lg border border-gray-200">
+                        {/* Changed text color */}
+                        <h2 class="text-3xl font-bold text-[#2563eb] mb-4 border-b border-gray-300 pb-2">
+                            {currentSplit.name}
+                        </h2>
+                        
+                        {/* Changed text color */}
+                        <p className="text-gray-600 italic mb-6">
+                            {currentSplit.description}
+                        </p>
+                        
+                        {/* Changed text color */}
+                        <h3 className="text-xl font-semibold text-gray-800 mb-3">
+                            Weekly Schedule Breakdown
+                        </h3>
+                        
+                        {/* 6. NESTED LIST RENDERING: Display each day's schedule. */}
+                        <ul className="schedule-list space-y-3 p-0">
+                            {currentSplit.schedule.map((day, index) => {
+                                // Simple logic to decide the Day number text
+                                const dayText = index === 6 ? 'Day 7:' : `Day ${index + 1}:`;
+                                
+                                return (
+                                    <li key={index} className="text-gray-700"> {/* Changed text color */}
+                                        {/* Day Number text uses the brighter blue accent */}
+                                        <span className="font-mono mr-2 text-sm text-[#3b82f6]">{dayText}</span>
+                                        {day}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+                </div>
+            );
+        }
+
+        // 7. INITIAL RENDER: Tells React where to put the component on the page.
+        const root = ReactDOM.createRoot(document.getElementById('workout-planner-root'));
+        root.render(<WorkoutSplitPlanner />);
+    </script>
+
+</body>
+</html>

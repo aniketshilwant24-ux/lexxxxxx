@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recipe Nutrition Tracker</title>
+<style>
+    body {
+      font-family: Arial, sans-serif;
+      background: url("1.jpg") no-repeat center center fixed;
+      background-size: cover;
+      margin: 0;
+      padding: 20px;
+      color: #111;
+    }
+
+    h1 {
+      text-align: center;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+      background: rgba(255, 255, 255, 0.9);
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      position: relative; /* Needed for absolute positioning of search results */
+    }
+
+    input,
+    select,
+    button {
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    
+    /* New styling for search results dropdown */
+    #search-results-container {
+      position: absolute;
+      top: 100%; /* Position right below the search input */
+      left: 0;
+      width: 250px; 
+      max-height: 200px;
+      overflow-y: auto;
+      background: #fff;
+      border: 1px solid #ccc;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+      z-index: 10;
+      border-radius: 6px;
+    }
+    
+    .search-result-item {
+      padding: 10px;
+      cursor: pointer;
+      border-bottom: 1px solid #eee;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    .search-result-item:hover {
+      background: #f0f0f0;
+    }
+
+    button {
+      cursor: pointer;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    th,
+    td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: center;
+    }
+
+    th {
+      background: #f9fafb;
+    }
+
+    .totals {
+      margin-top: 20px;
+      font-weight: bold;
+      padding: 10px;
+      background: #e5e7eb;
+      border-radius: 8px;
+    }
+
+    .remove-btn {
+      background: #ef4444;
+      color: #fff;
+      border: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .remove-btn:hover {
+      background: #dc2626;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Recipe Nutrition Tracker</h1>
+
+    <form id="ingredient-form">
+      <input type="text" id="ingredient-search" placeholder="Search ingredient (e.g., milk)" style="flex-grow: 1; max-width: 250px;"/>
+      
+      <div id="search-results-container"></div>
+
+      <input type="number" id="quantity" placeholder="Amount" min="1" value="100" />
+      <select id="unit">
+        <option value="g">grams</option>
+        <option value="ml">ml</option>
+        <option value="pc">piece</option>
+      </select>
+      
+      <button type="submit" id="add-button" disabled>Add</button>
+    </form>
+
+    <table id="nutrition-table">
+      <thead>
+        <tr>
+          <th>Ingredient</th>
+          <th>Quantity</th>
+          <th>Calories</th>
+          <th>Protein (g)</th>
+          <th>Carbs (g)</th>
+          <th>Fat (g)</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <div class="totals" id="totals">Total: 0 cal | Protein: 0g | Carbs: 0g | Fat: 0g</div>
+  </div>
+
+ <script>
+    let nutritionDB = {};
+    const form = document.getElementById("ingredient-form");
+    const tableBody = document.querySelector("#nutrition-table tbody");
+    const totalsDiv = document.getElementById("totals");
+    const searchInput = document.getElementById('ingredient-search');
+    const resultsContainer = document.getElementById('search-results-container');
+    const addButton = document.getElementById('add-button');
+    
+    // Store the key of the ingredient currently selected by the user
+    let selectedIngredientKey = null;
+
+    let totalCal = 0, totalProtein = 0, totalCarbs = 0, totalFat = 0;
+
+    // Load data from the unified data.json file
+    fetch("data.json")
+      .then(res => {
+        if (!res.ok) throw new Error("Failed to load data.json");
+        return res.json();
+      })
+      .then(data => {
+        // Access the nutrition key specifically
+        nutritionDB = data.nutrition; 
+        console.log("Nutrition data loaded ✅", nutritionDB);
+      })
+      .catch(err => {
+        console.error(err);
+        alert("Could not load combined data. Ensure 'data.json' exists and you are using a local server (http://).");
+      });
+
+    function updateTotals() {
+      totalsDiv.textContent = `Total: ${totalCal.toFixed(1)} cal | Protein: ${totalProtein.toFixed(1)}g | Carbs: ${totalCarbs.toFixed(1)}g | Fat: ${totalFat.toFixed(1)}g`;
+    }
+
+    // --- New Search Functionality ---
+
+    searchInput.addEventListener('input', function() {
+        const query = this.value.toLowerCase().trim();
+        resultsContainer.innerHTML = ''; // Clear results
+        selectedIngredientKey = null;
+        addButton.disabled = true;
+
+        if (query.length < 2) return; // Only search after 2 characters
+
+        // Get the list of all ingredient keys (e.g., "egg", "milk")
+        const keys = Object.keys(nutritionDB);
+        
+        // Filter keys based on the search query
+        const matchingKeys = keys.filter(key => key.includes(query));
+
+        // Display results
+        matchingKeys.forEach(key => {
+            const item = document.createElement('div');
+            item.className = 'search-result-item';
+            // Capitalize and format key name for display (e.g., chicken_breast -> Chicken Breast)
+            const displayName = key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+            item.textContent = displayName;
+            item.setAttribute('data-key', key);
+
+            item.addEventListener('click', function() {
+                // When an item is clicked, set the ingredient, hide results, and enable ADD
+                selectedIngredientKey = key;
+                searchInput.value = displayName; // Put the selected name in the input
+                resultsContainer.innerHTML = ''; // Hide the results dropdown
+                addButton.disabled = false; // Enable the Add button
+            });
+
+            resultsContainer.appendChild(item);
+        });
+    });
+    
+    // Optional: Hide results if the user clicks anywhere else
+    document.addEventListener('click', function(e) {
+        if (e.target.id !== 'ingredient-search' && !e.target.classList.contains('search-result-item')) {
+            resultsContainer.innerHTML = '';
+        }
+    });
+
+    // --- Submission Logic (Modified) ---
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+
+      const quantity = parseFloat(document.getElementById("quantity").value);
+      const unit = document.getElementById("unit").value;
+      
+      // Use the stored key instead of reading from the original select or input
+      const ingredient = selectedIngredientKey; 
+
+      if (!ingredient || isNaN(quantity) || quantity <= 0) {
+        alert("Please select a valid ingredient and quantity.");
+        return;
+      }
+
+      const data = nutritionDB[ingredient];
+      if (!data) {
+        alert("Ingredient data not found. Please re-select.");
+        return;
+      }
+
+      let factor = 1;
+      // Calculate factor based on unit, assuming 100g/ml is the base unit for most foods
+      if (unit === "g" || unit === "ml") {
+        factor = quantity / 100;
+      } else if (unit === "pc") {
+        // If unit is piece, use the quantity directly (e.g., 2 pieces = factor of 2)
+        factor = quantity; 
+      }
+      
+      const cal = data.cal * factor;
+      const protein = data.protein * factor;
+      const carbs = data.carbs * factor;
+      const fat = data.fat * factor;
+
+      totalCal += cal;
+      totalProtein += protein;
+      totalCarbs += carbs;
+      totalFat += fat;
+
+      const row = document.createElement("tr");
+      // Display the capitalized name for better presentation
+      const displayName = ingredient.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+      row.innerHTML = `
+        <td>${displayName}</td>
+        <td>${quantity} ${unit}</td>
+        <td>${cal.toFixed(1)}</td>
+        <td>${protein.toFixed(1)}</td>
+        <td>${carbs.toFixed(1)}</td>
+        <td>${fat.toFixed(1)}</td>
+        <td><button class="remove-btn">Remove</button></td>
+      `;
+
+      row.querySelector(".remove-btn").addEventListener("click", function () {
+        totalCal -= cal;
+        totalProtein -= protein;
+        totalCarbs -= carbs;
+        totalFat -= fat;
+        row.remove();
+        updateTotals();
+      });
+
+      tableBody.appendChild(row);
+      updateTotals();
+      
+      // Reset search/selection fields after successful addition
+      document.getElementById("quantity").value = 100;
+      searchInput.value = '';
+      selectedIngredientKey = null;
+      addButton.disabled = true;
+    });
+</script>
+</body>
+</html>
